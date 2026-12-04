@@ -13,8 +13,56 @@ julia&gt; read_metadata(&quot;fourtitwo.mrdi&quot;)
 }
 
 julia&gt; load(&quot;fourtitwo.mrdi&quot;)
-42</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/oscar-system/Oscar.jl/blob/v1.10.0-DEV/src/Serialization/main.jl#L677-L720">source</a></section></details></article><article><details class="docstring"><summary id="load"><a class="docstring-binding" href="#load"><code>load</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">load(io::IO; params::Any = nothing, type::Any = nothing, with_attrs::Bool=true, serializer::OscarSerializer=JSONSerializer())
-load(filename::String; params::Any = nothing, type::Any = nothing, with_attrs::Bool=true, serializer::OscarSerializer=JSONSerializer())</code></pre><p>Load the object stored in the given io stream respectively in the file <code>filename</code>.</p><p>If <code>params</code> is specified, then the root object of the loaded data will attempt a load using these parameters. In the case of rings this results in setting its parent, or in the case of a container of ring types such as <code>Vector</code> or <code>Tuple</code>, the parent of the entries will be set using their <code>params</code>.</p><p>If a type <code>T</code> is given then attempt to load the root object of the data being loaded with this type; if this fails, an error is thrown.</p><p>If <code>with_attrs=true</code> the object will be loaded with attributes available from the file (or serialized data).</p><p>The optional <code>serializer</code> argument must match the one used when saving. Pass the same serializer instance (e.g. <code>MultiFileRefSerializer()</code> or <code>LPSerializer(basepath)</code>) that was used with <code>save</code>. See the <a href="#serialization">serialization documentation</a> for details and examples.</p><p>If the file was created with <code>compression=:gzip</code> and the filename ends in <code>.gz</code>, the file will be decompressed on-the-fly automatically.</p><p>See <a href="#save"><code>save</code></a>.</p><p><strong>Examples</strong></p><pre><code class="language-julia-repl hljs">julia&gt; save(&quot;fourtitwo.mrdi&quot;, 42);
+42</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/oscar-system/Oscar.jl/blob/v1.10.0-DEV/src/Serialization/main.jl#L779-L822">source</a></section></details></article><article><details class="docstring"><summary id="load"><a class="docstring-binding" href="#load"><code>load</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">load(io::IO; params::Any = nothing, type::Any = nothing, with_attrs::Bool=true, serializer::OscarSerializer=JSONSerializer())
+load(filename::String; params::Any = nothing, type::Any = nothing, with_attrs::Bool=true, serializer::OscarSerializer=JSONSerializer())
+load(io::IO, tp::TypeAndParams; with_attrs::Bool=true, serializer::OscarSerializer=JSONSerializer())
+load(filename::String, tp::TypeAndParams; with_attrs::Bool=true, serializer::OscarSerializer=JSONSerializer())</code></pre><p>Load the object stored in the given io stream respectively in the file <code>filename</code>.</p><p>If <code>params</code> is specified, then the root object of the loaded data will attempt a load using these parameters. In the case of rings this results in setting its parent, or in the case of a container of ring types such as <code>Vector</code> or <code>Tuple</code>, the parent of the entries will be set using their <code>params</code>.</p><p>If a type <code>T</code> is given then attempt to load the root object of the data being loaded with this type; if this fails, an error is thrown.</p><p>If <code>with_attrs=true</code> the object will be loaded with attributes available from the file (or serialized data).</p><p>The optional <code>serializer</code> argument must match the one used when saving. Pass the same serializer instance (e.g. <code>MultiFileRefSerializer()</code> or <code>LPSerializer(basepath)</code>) that was used with <code>save</code>. See the <a href="#serialization">serialization documentation</a> for details and examples.</p><p>If the file was created with <code>compression=:gzip</code> and the filename ends in <code>.gz</code>, the file will be decompressed on-the-fly automatically.</p><p>See <a href="#save"><code>save</code></a>.</p><p><strong>Using <code>TypeAndParams</code> directly</strong></p><p>Call <a href="#type_and_params"><code>type_and_params</code></a> on an already-loaded object to capture its type and parent context, then pass the result as the second argument to <code>load</code>. The root object of the file is reconstructed using the supplied context (<code>TypeAndParams</code>) taken from a given loaded object instead of the one stored in the file.</p><p>Because the context is taken from the supplied <code>TypeAndParams</code>, the type and parameters stored in the file&#39;s <code>_type</code> branch are not used for the root object. In particular, any UUID-based parameter references stored there (the file&#39;s <code>_refs</code> for the root&#39;s parent context) are ignored — the supplied parameters are used instead. Only the object&#39;s <code>data</code> branch is read from the file.</p><pre><code class="language-julia-repl hljs">julia&gt; R, x = QQ[:x]
+(Univariate polynomial ring in x over QQ, x)
+
+julia&gt; p = x^2 - x + 1
+x^2 - x + 1
+
+julia&gt; save(&quot;p.mrdi&quot;, p)
+
+julia&gt; p_loaded = load(&quot;p.mrdi&quot;, type_and_params(p))
+x^2 - x + 1
+
+julia&gt; parent(p_loaded) === R
+true</code></pre><p>Loading a ring homomorphism back into the same rings it was defined over:</p><pre><code class="language-julia-repl hljs">julia&gt; R, (x, y) = QQ[:x, :y];
+
+julia&gt; S, (a, b) = QQ[:a, :b];
+
+julia&gt; phi = hom(R, S, [a + b, a - b])
+Ring homomorphism
+  from multivariate polynomial ring in 2 variables over QQ
+  to multivariate polynomial ring in 2 variables over QQ
+defined by
+  x -&gt; a + b
+  y -&gt; a - b
+
+julia&gt; save(&quot;phi.mrdi&quot;, phi)
+
+julia&gt; U, (u, v) = QQ[:u, :v];
+
+julia&gt; T, (z, w) = QQ[:z, :w];
+
+julia&gt; psi = hom(U, T, [w,  - z])
+Ring homomorphism
+  from multivariate polynomial ring in 2 variables over QQ
+  to multivariate polynomial ring in 2 variables over QQ
+defined by
+  u -&gt; w
+  v -&gt; -z
+
+julia&gt; tp = type_and_params(psi);
+
+julia&gt; load(&quot;phi.mrdi&quot;, tp)
+Ring homomorphism
+  from multivariate polynomial ring in 2 variables over QQ
+  to multivariate polynomial ring in 2 variables over QQ
+defined by
+  u -&gt; z + w
+  v -&gt; z - w</code></pre><p><strong>Examples</strong></p><pre><code class="language-julia-repl hljs">julia&gt; save(&quot;fourtitwo.mrdi&quot;, 42);
 
 julia&gt; load(&quot;fourtitwo.mrdi&quot;)
 42
@@ -44,7 +92,7 @@ julia&gt; loaded_p_v = load(&quot;p_v.mrdi&quot;, params=R)
  x^2 - x + 1
 
 julia&gt; parent(loaded_p_v[1]) === parent(loaded_p_v[2]) === R
-true</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/oscar-system/Oscar.jl/blob/v1.10.0-DEV/src/Serialization/main.jl#L802-L864">source</a></section></details></article><h2 id="Serializers"><a class="docs-heading-anchor" href="#Serializers">Serializers</a><a id="Serializers-1"></a><a class="docs-heading-anchor-permalink" href="#Serializers" title="Permalink"></a></h2><p>OSCAR provides several serializers for different use cases. The serializer is passed via the <code>serializer</code> keyword argument to <code>save</code> and <code>load</code>.</p><h3 id="JSONSerializer-(default)"><a class="docs-heading-anchor" href="#JSONSerializer-(default)">JSONSerializer (default)</a><a id="JSONSerializer-(default)-1"></a><a class="docs-heading-anchor-permalink" href="#JSONSerializer-(default)" title="Permalink"></a></h3><p>The default serializer. Writes a single <code>.mrdi</code> JSON file. Referenced objects (e.g. the parent ring of a polynomial) are stored inline under the <code>_refs</code> key.</p><pre><code class="language-julia-repl hljs">julia&gt; R, x = QQ[:x];
+true</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/oscar-system/Oscar.jl/blob/v1.10.0-DEV/src/Serialization/main.jl#L975-L1107">source</a></section></details></article><article><details class="docstring"><summary id="type_and_params"><a class="docstring-binding" href="#type_and_params"><code>type_and_params</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">type_and_params(obj)</code></pre><p>Return a <a href="../../DeveloperDocumentation/serialization/#TypeAndParams"><code>TypeAndParams</code></a> value capturing the type and parent parameters of <code>obj</code>.</p><p>The result can be passed as the second argument to <a href="#load"><code>load</code></a> to reconstruct a serialized object into the same context as <code>obj</code>. See the <a href="#load"><code>load</code></a> docstring for details and examples.</p></div><a class="docs-sourcelink" target="_blank" href="https://github.com/oscar-system/Oscar.jl/blob/v1.10.0-DEV/src/Serialization/main.jl#L219-L227">source</a></section></details></article><h2 id="Serializers"><a class="docs-heading-anchor" href="#Serializers">Serializers</a><a id="Serializers-1"></a><a class="docs-heading-anchor-permalink" href="#Serializers" title="Permalink"></a></h2><p>OSCAR provides several serializers for different use cases. The serializer is passed via the <code>serializer</code> keyword argument to <code>save</code> and <code>load</code>.</p><h3 id="JSONSerializer-(default)"><a class="docs-heading-anchor" href="#JSONSerializer-(default)">JSONSerializer (default)</a><a id="JSONSerializer-(default)-1"></a><a class="docs-heading-anchor-permalink" href="#JSONSerializer-(default)" title="Permalink"></a></h3><p>The default serializer. Writes a single <code>.mrdi</code> JSON file. Referenced objects (e.g. the parent ring of a polynomial) are stored inline under the <code>_refs</code> key.</p><pre><code class="language-julia-repl hljs">julia&gt; R, x = QQ[:x];
 
 julia&gt; p = x^2 + 1
 x^2 + 1
@@ -138,4 +186,4 @@ TropicalHypersurface</code></pre><h2 id="Listing-all-serializable-types-of-the-c
   &quot;AcbFieldElem&quot;             =&gt; AcbFieldElem
   &quot;DirectSumLieAlgebra&quot;      =&gt; DirectSumLieAlgebra
   &quot;LieAlgebraModule&quot;         =&gt; LieAlgebraModule
-  ⋮                          =&gt; ⋮</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../faq/">« Frequently Asked Questions</a><a class="docs-footer-nextpage" href="../complex/">Complex Algorithms »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 27 November 2026 15:07">Friday 27 November 2026</span>. Using Julia version 1.10.14.</p></section><footer class="modal-card-foot"></footer></div></div></div></body><div data-docstringscollapsed="true"></div></html>
+  ⋮                          =&gt; ⋮</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../faq/">« Frequently Asked Questions</a><a class="docs-footer-nextpage" href="../complex/">Complex Algorithms »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 4 December 2026 13:44">Friday 4 December 2026</span>. Using Julia version 1.10.14.</p></section><footer class="modal-card-foot"></footer></div></div></div></body><div data-docstringscollapsed="true"></div></html>
